@@ -1,11 +1,14 @@
 package org.miniboxels.client.renderer.world;
 
+import org.miniboxels.client.Player;
+import org.miniboxels.client.renderer.Tessellator;
+import org.miniboxels.client.renderer.ViewportCuller;
 import org.miniboxels.client.world.Chunk;
+import org.miniboxels.client.world.DirtyChunkSorter;
 import org.miniboxels.client.world.World;
 import org.miniboxels.client.world.WorldEventListener;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 public class WorldRenderer implements WorldEventListener {
     private static final int CHUNK_SIZE = 16;
@@ -35,13 +38,36 @@ public class WorldRenderer implements WorldEventListener {
         this.chunks.add(chunk);
     }
 
-    public int getChunkIndex(int x, int y) {
-        return x * this.yChunks + y;
+    public void render(int layer) {
+        ViewportCuller viewport = ViewportCuller.getInstance();
+        for (Chunk chunk : this.getChunks()) {
+            chunk.clip(viewport);
+            if (chunk.isVisible()) {
+                chunk.render(layer);
+            }
+        }
     }
 
-    public void render(int layer) {
-        for (Chunk chunk : this.getChunks()) {
-            chunk.render(layer);
+    public List<Chunk> getAllDirtyChunks() {
+        ArrayList<Chunk> dirty = null;
+        for(Chunk chunk : this.getChunks()) {
+            if (chunk.isDirty()) {
+                if (dirty == null) {
+                    dirty = new ArrayList<>();
+                }
+                dirty.add(chunk);
+            }
+        }
+        return dirty;
+    }
+
+    public void updateDirtyChunks(Player player) {
+        List<Chunk> dirty = this.getAllDirtyChunks();
+        if (dirty != null) {
+            dirty.sort(new DirtyChunkSorter(player));
+            for (Chunk chunk : dirty) {
+                chunk.rebuild();
+            }
         }
     }
 
@@ -54,8 +80,10 @@ public class WorldRenderer implements WorldEventListener {
         int yt1 = Math.min(y1 / CHUNK_SIZE, yChunks - 1);
         for (int x = xt0; x <= xt1; x++) {
             for (int y = yt0; y <= yt1; y++) {
-                int chunkIndex = this.getChunkIndex(x, y);
-                this.chunks.get(chunkIndex).markDirty();
+                Chunk chunk = this.chunks.get(this.getChunkIndex(x, y));
+                if (chunk != null) {
+                    chunk.markDirty();
+                }
             }
         }
     }
@@ -77,6 +105,10 @@ public class WorldRenderer implements WorldEventListener {
 
     public void allChanged() {
         this.markDirty(0, 0, this.world.getWidth(), this.world.getHeight());
+    }
+
+    public int getChunkIndex(int x, int y) {
+        return x * this.yChunks + y;
     }
 
     private List<Chunk> getChunks() {

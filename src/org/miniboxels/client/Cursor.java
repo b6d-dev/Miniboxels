@@ -3,7 +3,6 @@ package org.miniboxels.client;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWImage;
 import org.lwjgl.system.MemoryUtil;
-import org.miniboxels.client.renderer.color.DefaultColor;
 
 import java.nio.ByteBuffer;
 
@@ -28,9 +27,9 @@ public class Cursor {
         try {
             for (int y = 0; y < size; y++) {
                 for (int x = 0; x < size; x++) {
-                    buffer.put((byte) CURSOR_COLOR);
-                    buffer.put((byte) CURSOR_COLOR);
-                    buffer.put((byte) CURSOR_COLOR);
+                    buffer.put((byte) 0);
+                    buffer.put((byte) 0);
+                    buffer.put((byte) 0);
                     buffer.put((byte) (x == 0 || y == 0 || x == size - 1 || y == size - 1 ? CURSOR_COLOR : 0));
                 }
             }

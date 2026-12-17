@@ -1,8 +1,10 @@
 package org.miniboxels.client.world;
 
 import org.lwjgl.opengl.GL11;
+import org.miniboxels.client.Player;
 import org.miniboxels.client.renderer.BufferBuilder;
 import org.miniboxels.client.renderer.Tessellator;
+import org.miniboxels.client.renderer.ViewportCuller;
 import org.miniboxels.client.renderer.vertex.DefaultVertexFormat;
 import org.miniboxels.client.renderer.vertex.VertexBuffer;
 import org.miniboxels.client.world.tile.Tile;
@@ -16,8 +18,10 @@ public class Chunk {
     private final int width, height;
     private final VertexBuffer[] vertexBuffers;
     private boolean dirty = true;
+    private long dirtiedTime = 0L;
     private static final Tessellator t = Tessellator.getInstance();
     private static int updates = 0;
+    private boolean visible = false;
 
     public Chunk(World world, int x, int y, int width, int height) {
         this.world = world;
@@ -49,16 +53,22 @@ public class Chunk {
         this.vertexBuffers[layer].bufferData(b.getBuffer());
     }
 
-    public void render(int layer) {
-        if (this.dirty) {
-            for (int i = 0; i < this.vertexBuffers.length; i++) {
-                this.rebuildChunk(i);
-            }
+    public void rebuild() {
+        for (int i = 0; i < this.vertexBuffers.length; i++) {
+            this.rebuildChunk(i);
         }
-        this.vertexBuffers[layer].draw(GL11.GL_TRIANGLES);
+    }
+
+    public void render(int layer) {
+        if (this.visible) {
+            this.vertexBuffers[layer].draw(GL11.GL_TRIANGLES);
+        }
     }
 
     public void markDirty() {
+        if (!this.dirty) {
+            this.dirtiedTime = System.currentTimeMillis();
+        }
         this.dirty = true;
     }
 
@@ -68,11 +78,33 @@ public class Chunk {
         }
     }
 
+    public float distanceSquared(Player player) {
+        float xd = player.getX() - this.x;
+        float yd = player.getY() - this.y;
+        return xd * xd + yd * yd;
+    }
+
+    public void clip(ViewportCuller viewport) {
+        this.visible = viewport.boxInViewport(this.x, this.y, this.x + this.width, this.y + this.height);
+    }
+
     private VertexBuffer[] getBuffers() {
         return this.vertexBuffers;
     }
 
-    public static int getUpdates() {
+    public long getDirtiedTime() {
+        return this.dirtiedTime;
+    }
+
+    public static int getUpdats() {
         return updates;
+    }
+
+    public boolean isVisible() {
+        return this.visible;
+    }
+
+    public boolean isDirty() {
+        return this.dirty;
     }
 }

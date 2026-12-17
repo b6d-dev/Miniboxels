@@ -18,24 +18,43 @@ public class World {
         this.tiles = new byte[width * height];
         this.lightHeights = new int[width];
         this.tickList = new NextTickList(width * height);
-        int h = this.height / 2;
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int tileIndex = this.getTileIndex(x, y);
-                int id;
-                if (y == h) {
-                    id = Tile.GRASS.getId();
-                } else if (y >= h) {
-                    id = Tile.DIRT.getId();
-                } else {
-                    id = Tile.AIR.getId();
-                }
-
-                this.tiles[tileIndex] = (byte)id;
-            }
-        }
+        this.generate();
         this.updateLighting(0, width);
     }
+
+
+    private void generate() {
+        int width = this.getWidth();
+        int height = this.getHeight();
+
+        int[] heightMap1 = new NoiseMap(4).read(width, height);
+        int[] heightMap2 = new NoiseMap(4).read(width, height);
+        int dirtDepth = Math.max(3, height / 16);
+        for (int x = 0; x < width; x++) {
+            int h1 = heightMap1[x];
+            int h2 = heightMap2[x];
+            int terrainHeight = Math.max(h1, h2);
+            int surfaceY = 64 + (int)(terrainHeight * 0.70F);
+            surfaceY = Math.max(1, Math.min(height - dirtDepth - 3, surfaceY));
+            int stoneY = Math.min(height - 1, surfaceY + dirtDepth);
+            for (int y = 0; y < height; y++) {
+                int id;
+
+                if (y < surfaceY) {
+                    id = Tile.AIR.getId();
+                } else if (y == surfaceY) {
+                    id = Tile.GRASS.getId();
+                } else if (y < stoneY) {
+                    id = Tile.DIRT.getId();
+                } else {
+                    id = Tile.STONE.getId();
+                }
+
+                this.tiles[this.getTileIndex(x, y)] = (byte)id;
+            }
+        }
+    }
+
 
     public void addListener(WorldEventListener listener) {
         this.eventListeners.add(listener);
@@ -67,11 +86,11 @@ public class World {
         while (y >= 0 && !this.isLightBlocker(x, y)) {
             y--;
         }
-        return 0;
+        return y;
     }
 
     public void scheduleTick(int x, int y) {
-        if (this.inBounds(x, y)) {
+        if (!this.isEmpty(x, y)) {
             this.tickList.queue(this.getTileIndex(x, y));
         }
     }
@@ -106,15 +125,15 @@ public class World {
         int b = this.getTile(x1, y1);
         this.setTileNoNeighborChange(x0, y0, b);
         this.setTileNoNeighborChange(x1, y1, a);
-        this.updateNeighborAt(x0, y0, b);
-        this.updateNeighborAt(x1, y1, a);
+        this.updateNeighborsAt(x0, y0, b);
+        this.updateNeighborsAt(x1, y1, a);
         this.scheduleTick(x0, y0);
         this.scheduleTick(x1, y1);
     }
 
     public void setTile(int x, int y, int type) {
         if (this.setTileNoNeighborChange(x, y, type)) {
-            this.updateNeighborAt(x, y, type);
+            this.updateNeighborsAt(x, y, type);
         }
     }
 
@@ -185,26 +204,22 @@ public class World {
         return true;
     }
 
-    public void updateNeighborAt(int x, int y, int type) {
+    public void updateNeighborsAt(int x, int y, int type) {
         this.updateTile(x - 1, y, type);
         this.updateTile(x + 1, y, type);
         this.updateTile(x, y - 1, type);
         this.updateTile(x, y + 1, type);
-        this.updateTile(x - 1, y - 1, type);
-        this.updateTile(x + 1, y - 1, type);
-        this.updateTile(x - 1, y + 1, type);
-        this.updateTile(x + 1, y + 1, type);
     }
 
     public void updateTile(int x, int y, int type) {
-        Tile tile =  Tile.tiles[this.getTile(x, y)];
+        Tile tile = Tile.tiles[this.getTile(x, y)];
         if (tile != null) {
             tile.onNeighborChanged(this, x, y, type);
         }
     }
 
-    public float getBrightness(int x, int y) {
-        return inBounds(x, y) && y < this.getLightHeights(x) ? 0.8F : 1.0F;
+    public boolean isLit(int x, int y) {
+        return inBounds(x, y) && y <= this.getLightHeights(x);
     }
 
     public boolean isSolidTile(int x, int y) {
