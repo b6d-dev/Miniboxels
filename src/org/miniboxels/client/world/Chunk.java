@@ -96,7 +96,7 @@ public class Chunk {
         return this.dirtiedTime;
     }
 
-    public static int getUpdats() {
+    public static int getUpdates() {
         return updates;
     }
 
